@@ -96,11 +96,16 @@ class BucketModel(BaseModel):
     datastr = CharField(null=True)  # JSON-encoded object
 
     def json(self):
+        created_dt = (
+            self.created
+            if isinstance(self.created, datetime)
+            else iso8601.parse_date(self.created)
+        )
+        if created_dt.tzinfo is None:
+            created_dt = created_dt.replace(tzinfo=timezone.utc)
         return {
             "id": self.id,
-            "created": iso8601.parse_date(self.created)
-            .astimezone(timezone.utc)
-            .isoformat(),
+            "created": created_dt.astimezone(timezone.utc).isoformat(),
             "name": self.name,
             "type": self.type,
             "client": self.client,
