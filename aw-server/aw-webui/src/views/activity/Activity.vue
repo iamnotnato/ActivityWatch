@@ -19,48 +19,18 @@ div
         span {{ periodReadableRange }}
 
   div.activity-toolbar.d-flex.flex-wrap.align-items-center
-    div.d-flex.mr-2
+    div.d-flex.mr-3
       b-button-group
         b-button.px-3(
-          v-for="opt in primaryPeriods"
+          v-for="opt in periodLengthsButtons"
           :key="opt.value"
           :pressed="periodLength === opt.value"
           @click="setDate(_date, opt.value)"
           variant="outline-dark"
           size="sm"
         ) {{ opt.text }}
-        // If an extended period is active (week/month/year), surface it as
-        // an extra pressed pill so the user sees what's selected — the kebab
-        // alone wouldn't communicate that. Click toggles it back off (back
-        // to "day") so it's not stuck.
-        b-button.px-3(
-          v-if="!isPrimaryPeriod"
-          pressed
-          variant="outline-dark"
-          size="sm"
-          @click="setDate(_date, 'day')"
-        ) {{ extendedPeriodLabel }}
-      // Kebab sits outside the b-button-group so the last pressed pill
-      // (whichever it is) keeps its rounded right corner.
-      b-dropdown.kebab-dropdown.ml-1(
-        size="sm"
-        variant="outline-secondary"
-        toggle-class="border-0"
-        no-caret
-        right
-        title="More ranges"
-        aria-label="More date ranges"
-      )
-        template(v-slot:button-content)
-          icon(name="ellipsis-v")
-        b-dropdown-item-button(
-          v-for="opt in extendedPeriods"
-          :key="opt.value"
-          :active="periodLength === opt.value"
-          @click="setDate(_date, opt.value)"
-        ) {{ opt.text }}
 
-    b-input-group.mr-2(size="sm" style="width: auto")
+    b-input-group.ml-2.mr-2(size="sm" style="width: auto")
       b-input-group-prepend
         b-button.px-2(:to="link_prefix + '/' + previousPeriod() + '/' + subview + '/' + currentViewId",
                  variant="outline-dark",
