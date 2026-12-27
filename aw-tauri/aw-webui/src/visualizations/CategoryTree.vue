@@ -4,14 +4,15 @@ div(style="font-size: 0.9em")
     div.category-label(:style="'padding-left: ' + (1.4 * cat.depth) + 'em'")
 
       // icon
-      span(v-if="cat.children.length > 0", style="opacity: 0.8")
+      span(v-if="cat.children.length > 0", style="opacity: 0.9")
         b(v-if="!expanded.has(cat.name_pretty)")
           icon.mr-1(name="regular/plus-square", scale="0.8")
         b(v-else)
           icon.mr-1(name="regular/minus-square", scale="0.8")
-      span(v-else, style="opacity: 0.6")
-        icon(name="circle", scale="0.4", style="margin-left: 1em; margin-right: 1.22em;")
+      span(v-else, style="opacity: 0.8")
+        icon(name="circle", scale="0.4", style="margin-left: 1em; margin-right: 0.6em;")
 
+      span.category-color-dot(:style="{ backgroundColor: get_category_color(cat.name) }")
       span.category-title {{cat.subname}}
 
     // time
@@ -40,6 +41,16 @@ div(style="font-size: 0.9em")
   align-items: flex-start;
 }
 
+.category-color-dot {
+  display: inline-block;
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: 50%;
+  margin-right: 0.45em;
+  margin-top: 0.4em;
+  flex-shrink: 0;
+}
+
 .category-title {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -63,6 +74,7 @@ import 'vue-awesome/icons/regular/minus-square';
 import _ from 'lodash';
 import { build_category_hierarchy, flatten_category_hierarchy } from '../util/classes.ts';
 import { IEvent } from '../util/interfaces.ts';
+import { useCategoryStore } from '~/stores/categories';
 
 function _get_child_cats(cat, all_cats) {
   return _.filter(all_cats, c => _.isEqual(c.parent, cat.name));
@@ -132,6 +144,9 @@ export default {
     },
   },
   methods: {
+    get_category_color: function (cat_arr) {
+      return useCategoryStore().get_category_color(cat_arr);
+    },
     get_category: function (cat_arr) {
       return _.find(this.category_hierarchy, c => _.isEqual(c.name, cat_arr));
     },

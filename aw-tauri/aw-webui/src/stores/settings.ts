@@ -42,6 +42,7 @@ interface State {
   startOfWeek: string;
   durationDefault: number;
   useColorFallback: boolean;
+  colorStyle: 'vibrant' | 'classic';
   landingpage: string;
   theme: 'light' | 'dark' | 'auto';
 
@@ -87,7 +88,8 @@ export const useSettingsStore = defineStore('settings', {
     startOfDay: '04:00',
     startOfWeek: 'Monday',
     durationDefault: 4 * 60 * 60,
-    useColorFallback: false,
+    useColorFallback: true,
+    colorStyle: 'vibrant',
     landingpage: '/home',
 
     theme: 'auto',
@@ -120,7 +122,7 @@ export const useSettingsStore = defineStore('settings', {
     // Developer settings
     // NOTE: PRODUCTION might be undefined (in tests, for example)
     devmode: typeof PRODUCTION === 'undefined' ? true : !PRODUCTION,
-    showYearly: false,
+    showYearly: true,
     useMultidevice: false,
     requestTimeout: DEFAULT_REQUEST_TIMEOUT,
 
@@ -240,8 +242,15 @@ export const useSettingsStore = defineStore('settings', {
         const value = this.$state[key];
 
         // Save to localStorage
-        // NOTE: we always save the theme and landingpage to localStorage, since they are used before the settings are loaded
-        if (saveToLocalStorage || key == 'theme' || key == 'landingpage') {
+        // NOTE: we always save theme, colorStyle, useColorFallback, and landingpage to localStorage,
+        // since they are read synchronously by theme/color utilities before settings finish loading.
+        if (
+          saveToLocalStorage ||
+          key == 'theme' ||
+          key == 'colorStyle' ||
+          key == 'useColorFallback' ||
+          key == 'landingpage'
+        ) {
           if (typeof value === 'object') {
             localStorage.setItem(key, JSON.stringify(value));
           } else {

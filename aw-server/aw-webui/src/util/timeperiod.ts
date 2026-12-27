@@ -119,7 +119,27 @@ export function timeperiodsMonthsOfPeriod(timeperiod: TimePeriod): TimePeriod[] 
   const periods = [];
   const _length: [number, string] = [1, 'month'];
 
-  const count = 12;
+  let count = 12;
+  if (timeperiod.length[1].startsWith('month')) {
+    count = Math.max(1, timeperiod.length[0]);
+  } else if (timeperiod.length[1].startsWith('year')) {
+    count = Math.max(1, timeperiod.length[0]) * 12;
+  }
+
+  for (let i = 0; i < count; i++) {
+    const start = moment(timeperiod.start)
+      .add(i * _length[0], _length[1] as moment.unitOfTime.DurationConstructor)
+      .format();
+    periods.push({ start, length: _length });
+  }
+  return periods;
+}
+
+export function timeperiodsYearsOfPeriod(timeperiod: TimePeriod): TimePeriod[] {
+  const periods = [];
+  const _length: [number, string] = [1, 'year'];
+
+  const count = Math.max(1, timeperiod.length[0]);
   for (let i = 0; i < count; i++) {
     const start = moment(timeperiod.start)
       .add(i * _length[0], _length[1] as moment.unitOfTime.DurationConstructor)

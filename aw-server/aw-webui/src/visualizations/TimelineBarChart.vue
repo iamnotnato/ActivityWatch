@@ -74,16 +74,25 @@ export default {
           date.setDate(date.getDate() + d);
           return format_weekday_short(date);
         });
+      } else if (resolution.startsWith('month') && count > 1) {
+        return _.range(count).map(m => {
+          const date = new Date(start);
+          date.setHours(12, 0, 0, 0);
+          date.setMonth(date.getMonth() + m);
+          return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        });
       } else if (resolution.startsWith('month')) {
-        // FIXME: Needs access to the timeperiod start to know which month
         // How many days are in the given month?
         const date = new Date(start);
         const daysInMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
         return _.range(1, daysInMonth + 1).map(d =>
           format_day_of_month(new Date(date.getFullYear(), date.getMonth(), d, 12))
         );
-      } else if (resolution == 'year') {
+      } else if (resolution.startsWith('year') && count == 1) {
         return get_short_month_labels();
+      } else if (resolution.startsWith('year')) {
+        const startYear = new Date(start).getFullYear();
+        return _.range(count).map(y => `${startYear + y}`);
       } else {
         console.error(`Invalid resolution: ${resolution}`);
         return [];

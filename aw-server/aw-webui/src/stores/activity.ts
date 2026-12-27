@@ -14,6 +14,7 @@ import {
   timeperiodsHoursOfPeriod,
   timeperiodsDaysOfPeriod,
   timeperiodsMonthsOfPeriod,
+  timeperiodsYearsOfPeriod,
   timeperiodsAroundTimeperiod,
 } from '~/util/timeperiod';
 
@@ -33,6 +34,10 @@ function timeperiodsStrsDaysOfPeriod(timeperiod: TimePeriod): string[] {
 
 function timeperiodsStrsMonthsOfPeriod(timeperiod: TimePeriod): string[] {
   return timeperiodsMonthsOfPeriod(timeperiod).map(timeperiodToStr);
+}
+
+function timeperiodsStrsYearsOfPeriod(timeperiod: TimePeriod): string[] {
+  return timeperiodsYearsOfPeriod(timeperiod).map(timeperiodToStr);
 }
 
 function timeperiodStrsAroundTimeperiod(timeperiod: TimePeriod): string[] {
@@ -452,11 +457,18 @@ export const useActivityStore = defineStore('activity', {
       ) {
         // If timeperiod is several days, or a single week/month, we query the individual days
         periods = timeperiodsStrsDaysOfPeriod(timeperiod);
-      } else if (timeperiod.length[1].startsWith('year') && timeperiod.length[0] == 1) {
-        // If timeperiod a single year, we query the individual months
+      } else if (
+        (res.startsWith('month') && count > 1) ||
+        (res.startsWith('year') && count == 1)
+      ) {
+        // If timeperiod is multiple months or a single year, query individual months
         periods = timeperiodsStrsMonthsOfPeriod(timeperiod);
+      } else if (res.startsWith('year') && count > 1) {
+        // If timeperiod spans multiple years, query individual years
+        periods = timeperiodsStrsYearsOfPeriod(timeperiod);
       } else {
         console.error(`Unknown timeperiod length: ${timeperiod.length}`);
+        periods = [timeperiodToStr(timeperiod)];
       }
 
       // Filter out periods that start in the future

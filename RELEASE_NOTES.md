@@ -1,5 +1,32 @@
 # Release Notes
 
+## v1.3.0
+
+Vibrant colour system, smarter default categorization, dark UI polish, and multi-year query fixes.
+
+### Visual Design & Colour System
+
+- **Vibrant vs. Classic visual style toggle** (Settings → Color Settings, defaulting to **Vibrant**): Switch freely between the new vibrant colour-coded dashboard and the classic muted ActivityWatch appearance.
+- **Consistent application identity colours**: Every application keeps the same identity colour across Top Applications, Timeline, and Window Titles — including Chrome (`#4285F4`), Claude (`#D97757`), Antigravity (`#A78BFA`), Unity (`#8B9AAF`), ChatGPT (`#10A37F`), VS Code (`#38A6F2`), Blender (`#F28C28`), Spotify (`#1DB954`), plus curated colours for Cursor, Firefox, Edge, Brave, Discord, Slack, Steam, Unreal, Godot, Figma, Notion, Obsidian, and terminals.
+- **Distinct category palette**: Uncategorized uses Amber (`#D69E36`) to signal categorization attention without looking like an error; Work (`#34B88A`), Programming (`#7779E8`), Game Dev (`#8B9AAF`), AI (`#D97757`), Browsing (`#35BFC5`), Comms (`#38A6F2`), Media (`#A78BFA`), and Gaming (`#F07856`).
+- **Dark charcoal interface polish**: Updated `dark.css` with `#171A21` main background, `#20242D` elevated cards/panels with subtle borders, `#292F3B` secondary hover surfaces, and `#4285F4` primary accents and active tab underlines.
+- **Summary bars, Sunburst & Category Tree**:
+  - Automatic high-contrast text on coloured summary bars and brighter hover highlights in Vibrant mode.
+  - Sunburst now hides overlapping ring labels, displays total time in the center by default, and shows full category details on hover.
+  - Category Tree rows now display colour dots matching the Sunburst and Top Categories.
+
+### Smarter Default Categorization
+
+- Expanded default categorization rules (case-insensitive) to automatically classify modern development, AI, game dev, browsing, media, and communication apps (Chrome, Claude, ChatGPT, Antigravity, Cursor, VS Code, Unity, Unreal, Godot, Blender, Figma, Notion, Obsidian, PowerShell, Windows Terminal, Steam, Discord, Slack, Spotify, YouTube, etc.) instead of leaving them uncategorized.
+
+### Multi-Year & Yearly Query Fixes
+
+- Enabled `showYearly` by default (backed by the v1.2.0 historical query cache).
+- Fixed `timeperiodsMonthsOfPeriod`, added `timeperiodsYearsOfPeriod`, and updated `activity.ts` + `TimelineBarChart.vue` so both single-year (`1 year` by month) and multi-year (`N years` by year) / multi-month queries work cleanly without crashing.
+- Fixed `aw-core` `BucketModel.json()` compatibility with `peewee 4.x` `datetime` objects (resolving 33 pre-existing test failures).
+
+**Full changelog:** [`v1.2.0...v1.3.0`](../../compare/v1.2.0...v1.3.0)
+
 ## v1.2.0
 
 Security hardening, query performance, and timeout resilience release.

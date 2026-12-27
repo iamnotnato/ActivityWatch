@@ -2,24 +2,23 @@
 // We want to use another colorscheme than the default 'schemeAccent',
 // unfortunately it seems like the color-scheme prop is broken.
 // See this issue: https://github.com/David-Desmaisons/Vue.D3.sunburst/issues/11
-sunburst(:data="data", :colorScale="colorfunc", :getCategoryForColor="categoryForColor", :colorScheme="null" :showLabels="true")
+sunburst(:data="data", :colorScale="colorfunc", :getCategoryForColor="categoryForColor", :colorScheme="null", :showLabels="false")
   // Add behaviors
   template(slot-scope="{ on, actions }")
     highlightOnHover(v-bind="{ on, actions }")
     zoomOnClick(v-bind="{ on, actions }")
 
-  // Add information to be displayed on top of the graph
+  // Show hovered category details, or total time in the center by default
   div(slot="top", slot-scope="{ nodes }")
-    //nodeInfoDisplayer(:current="nodes.mouseOver" :root="nodes.root" description="time spent" :show-all-number="false")
     div.info
       div(v-if="nodes.mouseOver !== null && nodes.mouseOver")
         div.parent {{ nodes.mouseOver.data.parent ? nodes.mouseOver.data.parent.join(" > ") : " " }}
         div.name {{ nodes.mouseOver.data.name }}
-        div {{ nodes.mouseOver.value | friendlyduration }}
-        div ({{ Math.round(100 * nodes.mouseOver.value / nodes.root.value) }}%)
-
-  // Add legend
-  //breadcrumbTrail(slot="legend" slot-scope="{ nodes, colorGetter, width }" :current="nodes.mouseOver" :root="nodes.root" :colorGetter="colorGetter" :from="nodes.clicked" :width="width" :item-width="100" :order="0")
+        div.duration {{ nodes.mouseOver.value | friendlyduration }}
+        div.percent ({{ nodes.root && nodes.root.value ? Math.round(100 * nodes.mouseOver.value / nodes.root.value) : 0 }}%)
+      div(v-else-if="nodes.root && nodes.root.value")
+        div.parent Total
+        div.name {{ nodes.root.value | friendlyduration }}
 </template>
 
 <script lang="ts">

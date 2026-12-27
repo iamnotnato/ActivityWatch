@@ -49,78 +49,150 @@ export function mergeCategorySets(sets: CategorySet[]): Category[] {
   return merged;
 }
 
-const COLOR_UNCAT = '#CCC';
+const COLOR_UNCAT = '#D69E36';
 
 // The default categories
 // Should be run through createMissingParents before being used in most cases.
 export const defaultCategories: Category[] = [
   {
     name: ['Work'],
-    rule: { type: 'regex', regex: 'Google Docs|libreoffice|ReText' },
-    data: { color: '#0F0', score: 10 },
+    rule: {
+      type: 'regex',
+      regex:
+        'Google Docs|Google Sheets|Google Slides|Notion|Obsidian|libreoffice|ReText|WINWORD|EXCEL|POWERPNT|Figma|Linear|Jira|Trello|Miro|Confluence',
+      ignore_case: true,
+    },
+    data: { color: '#34B88A', score: 10 },
   },
   {
     name: ['Work', 'Programming'],
     rule: {
       type: 'regex',
-      regex: 'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite',
+      regex:
+        'GitHub|Stack Overflow|BitBucket|Gitlab|Code\\.exe|Visual Studio|VS Code|Cursor|Antigravity|Windsurf|PyCharm|IntelliJ|WebStorm|Rider|CLion|Android Studio|Xcode|Neovim|vim|Spyder|kate|Ghidra|Scite|PowerShell|WindowsTerminal|wt\\.exe|alacritty|kitty|wezterm|Docker|Postman|Insomnia',
+      ignore_case: true,
     },
+    data: { color: '#7779E8' },
+  },
+  {
+    name: ['Work', 'Game Dev'],
+    rule: {
+      type: 'regex',
+      regex: 'Unity|Unity Hub|UnityHub|UnrealEditor|Unreal Engine|Godot|GameMaker|Aseprite|Tiled|FMOD|Wwise',
+      ignore_case: true,
+    },
+    data: { color: '#8B9AAF' },
+  },
+  {
+    name: ['Work', 'AI'],
+    rule: {
+      type: 'regex',
+      regex: 'Claude|ChatGPT|OpenAI|Anthropic|Gemini|Perplexity|Copilot|LM Studio|Ollama|Hugging Face',
+      ignore_case: true,
+    },
+    data: { color: '#D97757' },
   },
   {
     name: ['Work', 'Programming', 'ActivityWatch'],
     rule: { type: 'regex', regex: 'ActivityWatch|aw-', ignore_case: true },
   },
-  { name: ['Work', 'Image'], rule: { type: 'regex', regex: 'GIMP|Inkscape' } },
-  { name: ['Work', 'Video'], rule: { type: 'regex', regex: 'Kdenlive' } },
-  { name: ['Work', 'Audio'], rule: { type: 'regex', regex: 'Audacity' } },
-  { name: ['Work', '3D'], rule: { type: 'regex', regex: 'Blender' } },
+  {
+    name: ['Work', 'Image'],
+    rule: {
+      type: 'regex',
+      regex: 'GIMP|Inkscape|Photoshop|Illustrator|Affinity|Krita|Canva',
+      ignore_case: true,
+    },
+  },
+  {
+    name: ['Work', 'Video'],
+    rule: {
+      type: 'regex',
+      regex: 'Kdenlive|Premiere|DaVinci Resolve|After Effects|CapCut|OBS',
+      ignore_case: true,
+    },
+  },
+  {
+    name: ['Work', 'Audio'],
+    rule: { type: 'regex', regex: 'Audacity|FL Studio|Ableton|Reaper', ignore_case: true },
+  },
+  {
+    name: ['Work', '3D'],
+    rule: {
+      type: 'regex',
+      regex: 'Blender|Maya|3ds Max|Cinema 4D|ZBrush|Houdini|Substance',
+      ignore_case: true,
+    },
+    data: { color: '#F28C28' },
+  },
+  {
+    name: ['Browsing'],
+    rule: {
+      type: 'regex',
+      regex: 'chrome\\.exe|google-chrome|Google Chrome|firefox|msedge|brave|opera|vivaldi|safari',
+      ignore_case: true,
+    },
+    data: { color: '#35BFC5' },
+  },
   {
     name: ['Media'],
     rule: { type: 'none' },
-    data: { color: '#F33' },
+    data: { color: '#A78BFA' },
   },
   {
     name: ['Media', 'Games'],
-    rule: { type: 'regex', regex: 'Minecraft|RimWorld' },
-    data: { color: '#F80' },
+    rule: {
+      type: 'regex',
+      regex: 'Steam|Epic Games|Playnite|Battle\\.net|Riot Client|Minecraft|RimWorld|GOG Galaxy|Xbox',
+      ignore_case: true,
+    },
+    data: { color: '#F07856' },
   },
   {
     name: ['Media', 'Video'],
-    rule: { type: 'regex', regex: 'YouTube|Plex|VLC' },
-    data: { color: '#F33' },
+    rule: {
+      type: 'regex',
+      regex: 'YouTube|Twitch|Netflix|Disney\\+|Prime Video|Plex|VLC|mpv|Jellyfin|Crunchyroll',
+      ignore_case: true,
+    },
+    data: { color: '#A78BFA' },
   },
   {
     name: ['Media', 'Social Media'],
     rule: {
       type: 'regex',
-      regex: 'reddit|Facebook|Twitter|Instagram|devRant',
+      regex: 'reddit|Facebook|Twitter|X\\.com|Instagram|TikTok|LinkedIn|Bluesky|Mastodon|devRant',
       ignore_case: true,
     },
-    data: { color: '#FCC400' },
+    data: { color: '#C084FC' },
   },
   {
     name: ['Media', 'Music'],
     rule: {
       type: 'regex',
-      regex: 'Spotify|Deezer',
+      regex: 'Spotify|Apple Music|YouTube Music|SoundCloud|Deezer|Tidal',
       ignore_case: true,
     },
-    data: { color: '#A8FC00' },
+    data: { color: '#1DB954' },
   },
   {
     name: ['Comms'],
     rule: { type: 'none' },
-    data: { color: '#9FF' },
+    data: { color: '#38A6F2' },
   },
   {
     name: ['Comms', 'IM'],
     rule: {
       type: 'regex',
       regex:
-        'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost',
+        'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Teams|Zoom|Google Meet|Nheko|NeoChat|Mattermost',
+      ignore_case: true,
     },
   },
-  { name: ['Comms', 'Email'], rule: { type: 'regex', regex: 'Gmail|Thunderbird|mutt|alpine' } },
+  {
+    name: ['Comms', 'Email'],
+    rule: { type: 'regex', regex: 'Gmail|Outlook|Thunderbird|Proton Mail|mutt|alpine', ignore_case: true },
+  },
   { name: ['Uncategorized'], rule: { type: null }, data: { color: COLOR_UNCAT } },
 ];
 

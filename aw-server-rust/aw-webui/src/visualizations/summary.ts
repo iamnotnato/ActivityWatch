@@ -5,7 +5,7 @@ import Color from 'color';
 import _ from 'lodash';
 
 import { useCategoryStore } from '~/stores/categories';
-import { getCategoryColorFromString } from '~/util/color';
+import { getAppColor, getCategoryColorFromString, isVibrantStyle } from '~/util/color';
 import { seconds_to_duration } from '~/util/time';
 import { IEvent } from '~/util/interfaces';
 
@@ -72,15 +72,33 @@ function update(container: HTMLElement, apps: Entry[]) {
     const barHeight = 46;
     const textSize = 14;
 
+    const vibrant = isVibrantStyle();
     let appcolor: string;
     if (Array.isArray(app.colorKey)) {
       const categoryStore = useCategoryStore();
       appcolor = categoryStore.get_category_color(app.colorKey);
+    } else if (vibrant && !app.color) {
+      appcolor = getAppColor(app.colorKey || app.name);
     } else {
       appcolor = app.color || getCategoryColorFromString(app.colorKey || app.name);
     }
 
-    const hovercolor = Color(appcolor).darken(0.1).hex();
+    let hovercolor: string;
+    let primaryTextColor = '#333';
+    let secondaryTextColor = '#444';
+    try {
+      const parsedColor = Color(appcolor);
+      hovercolor = vibrant ? parsedColor.lighten(0.08).hex() : parsedColor.darken(0.1).hex();
+      if (parsedColor.isDark()) {
+        primaryTextColor = '#F8FAFC';
+        secondaryTextColor = 'rgba(248, 250, 252, 0.82)';
+      } else {
+        primaryTextColor = '#171A21';
+        secondaryTextColor = 'rgba(23, 26, 33, 0.78)';
+      }
+    } catch (_e) {
+      hovercolor = appcolor;
+    }
 
     // Add a parent <a> element if link is set
     const a = app.link ? svg.append('a').attr('href', app.link) : svg;
@@ -116,21 +134,22 @@ function update(container: HTMLElement, apps: Entry[]) {
         ? app.name.slice(0, maxNameChars - 1) + '…'
         : app.name;
     eg.append('text')
-      .attr('x', 5)
+      .attr('x', 8)
       .attr('y', curr_y + 1.4 * textSize)
       .text(displayName)
       .attr('font-family', 'sans-serif')
+      .attr('font-weight', vibrant ? '500' : '400')
       .attr('font-size', textSize + 'px')
-      .attr('fill', textColor);
+      .attr('fill', primaryTextColor);
 
     // Duration
     eg.append('text')
-      .attr('x', 5)
+      .attr('x', 8)
       .attr('y', curr_y + 2.6 * textSize)
       .text(seconds_to_duration(app.duration))
       .attr('font-family', 'sans-serif')
       .attr('font-size', textSize - 3 + 'px')
-      .attr('fill', '#444');
+      .attr('fill', secondaryTextColor);
 
     curr_y += barHeight + 5;
   });

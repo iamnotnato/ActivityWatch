@@ -13,29 +13,39 @@ body, button, html, table, pre, code {
 }
 
 body {
-  background-color: #0f131a !important;
+  background-color: #171A21 !important;
 }
 
 hr {
-  border-color: #282c32;
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .aw-container {
-  background-color: #1a1d24 !important;
-  border-color: #282c32 !important;
+  background-color: #20242D !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .aw-navbar {
-  background-color: #1a1d24 !important;
-  border-color: #282c32 !important;
+  background-color: #20242D !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .nav-item a.nav-link {
   color: #e9ebf0 !important;
+  border-bottom: 2px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-item a.nav-link.router-link-active,
+.nav-tabs .nav-link.active,
+.nav-pills .nav-link.active {
+  background-color: rgba(66, 133, 244, 0.14) !important;
+  border-bottom: 2px solid #4285F4 !important;
+  color: #F8FAFC !important;
 }
 
 .nav-item:hover {
-  background-color: #282c32 !important;
+  background-color: #292F3B !important;
 }
 
 .navbar-brand span {
@@ -180,10 +190,23 @@ hr {
 }
 
 .card {
-  /* Slightly lighter than the aw-container background (#1a1d24) so cards
-     read as elevated surfaces rather than blending with the page. */
-  background-color: #21252c !important;
-  border-color: #2f343c !important;
+  /* Elevated dark charcoal surface with subtle border (Linear / Win11 / Raycast style). */
+  background-color: #20242D !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.btn-primary,
+.btn-outline-primary.active,
+.btn-outline-dark.active {
+  background-color: #4285F4 !important;
+  border-color: #4285F4 !important;
+  color: #FFFFFF !important;
+}
+
+.btn-outline-primary:hover {
+  background-color: rgba(66, 133, 244, 0.2) !important;
+  border-color: #4285F4 !important;
+  color: #F8FAFC !important;
 }
 
 .custom-file-label {
