@@ -24,9 +24,22 @@ pub struct HostCheck {
 impl HostCheck {
     pub fn new(config: &AWConfig) -> HostCheck {
         // We only validate requests if the server binds a local address
-        let validate = config.address == "127.0.0.1" || config.address == "localhost";
+        let addr = config.address.to_lowercase();
+        let validate =
+            addr == "127.0.0.1" || addr == "localhost" || addr == "::1" || addr == "[::1]";
         HostCheck { validate }
     }
+}
+
+fn extract_host_without_port(hostheader: &str) -> &str {
+    let trimmed = hostheader.trim();
+    if trimmed.starts_with('[') {
+        if let Some(end_bracket) = trimmed.find(']') {
+            return &trimmed[..=end_bracket];
+        }
+        return trimmed;
+    }
+    trimmed.split(':').next().unwrap_or("")
 }
 
 /// Create a `Handler` for Fairing error handling
@@ -90,20 +103,13 @@ impl Fairing for HostCheck {
             return;
         }
 
-        // Parse hostname from host header
-        // hostname contains port, which we don't care about and filter out
+        // Parse hostname from host header (handles IPv4, hostnames, and IPv6 literals like [::1]:5600)
         let hostheader = hostheader_opt.unwrap();
-        let host_opt = hostheader.split(':').next();
-        if host_opt.is_none() {
-            info!("Host header '{}' not allowed, denying request", hostheader);
-            redirect_bad_request(request);
-            return;
-        }
+        let host = extract_host_without_port(hostheader).to_lowercase();
 
         // Deny requests to hosts that are not localhost
-        let valid_hosts: Vec<&str> = vec!["127.0.0.1", "localhost"];
-        let host = host_opt.unwrap();
-        if !valid_hosts.contains(&host) {
+        let valid_hosts: [&str; 4] = ["127.0.0.1", "localhost", "[::1]", "::1"];
+        if !valid_hosts.contains(&host.as_str()) {
             info!("Host header '{}' not allowed, denying request", hostheader);
             redirect_bad_request(request);
         }
@@ -189,6 +195,21 @@ mod tests {
             .get("/api/0/info")
             .header(ContentType::JSON)
             .header(Header::new("Host", "localhost"))
+            .dispatch();
+        assert_eq!(res.status(), Status::Ok);
+
+        // IPv6 loopback and mixed-case localhost should be accepted
+        let res = client
+            .get("/api/0/info")
+            .header(ContentType::JSON)
+            .header(Header::new("Host", "[::1]:5600"))
+            .dispatch();
+        assert_eq!(res.status(), Status::Ok);
+
+        let res = client
+            .get("/api/0/info")
+            .header(ContentType::JSON)
+            .header(Header::new("Host", "LOCALHOST:5600"))
             .dispatch();
         assert_eq!(res.status(), Status::Ok);
     }

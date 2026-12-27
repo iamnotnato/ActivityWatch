@@ -35,9 +35,15 @@ pub fn settings_get(
             // strip 'settings.' prefix from keys
             let mut map: HashMap<String, serde_json::Value> = HashMap::new();
             for (key, value) in settings.iter() {
+                let parsed: serde_json::Value = serde_json::from_str(value).map_err(|err| {
+                    HttpErrorJson::new(
+                        Status::InternalServerError,
+                        format!("Stored setting '{}' contains invalid JSON: {}", key, err),
+                    )
+                })?;
                 map.insert(
                     key.strip_prefix("settings.").unwrap_or(key).to_string(),
-                    serde_json::from_str(value.clone().as_str()).unwrap(),
+                    parsed,
                 );
             }
             Ok(Json(map))
@@ -55,8 +61,16 @@ pub fn setting_get(
     let datastore = &state.datastore;
 
     match datastore.get_key_value(&setting_key) {
-        Ok(value) => Ok(Json(serde_json::from_str(&value).unwrap())),
-        Err(DatastoreError::NoSuchKey(_)) => Ok(Json(serde_json::from_str("null").unwrap())),
+        Ok(value) => {
+            let parsed: serde_json::Value = serde_json::from_str(&value).map_err(|err| {
+                HttpErrorJson::new(
+                    Status::InternalServerError,
+                    format!("Stored setting contains invalid JSON: {}", err),
+                )
+            })?;
+            Ok(Json(parsed))
+        }
+        Err(DatastoreError::NoSuchKey(_)) => Ok(Json(serde_json::Value::Null)),
         Err(err) => Err(err.into()),
     }
 }

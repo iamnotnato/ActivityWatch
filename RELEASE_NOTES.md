@@ -1,5 +1,32 @@
 # Release Notes
 
+## v1.2.0
+
+Security hardening, query performance, and timeout resilience release.
+
+### Security
+
+- **API key authentication in Python `aw-server`**: Added optional Bearer token authentication (`api_key` in `aw-server.toml`, `--api-key`, or `AW_API_KEY` env var) using constant-time `hmac.compare_digest` comparison, matching `aw-server-rust`. `/api/0/info` and `OPTIONS` preflight remain public.
+- **Refuse unauthenticated non-loopback binding**: Python `aw-server` now refuses to start on non-loopback hosts (such as `0.0.0.0`) unless an API key is configured or `--allow-unauthenticated` is explicitly passed.
+- **Defensive HTTP security headers**: Both Python `aw-server` and Rust `aw-server-rust` now send `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` on `/api/*` responses.
+- **Hardened Host header validation**: Fixed IPv6 loopback (`[::1]:5600`) parsing and case-insensitive hostname matching in both Python `aw-server` and Rust `aw-server-rust`.
+- **Tightened CORS headers**: Replaced `AllowedHeaders::all()` in `aw-server-rust` and explicitly restricted CORS methods and headers (`Content-Type`, `Authorization`) in Python `aw-server`.
+- **URL fragment token support in `aw-webui`**: `awclient.ts` now prefers `#token=...` URL fragments (which are never sent to servers or leaked via `Referer` headers) with backwards-compatible fallback to `?token=...`, stripping both immediately via `history.replaceState`.
+- **Upload size cap & import validation**: Capped Flask `MAX_CONTENT_LENGTH` at 256 MB and validated `/api/0/import` payloads (returning `400` instead of `500` on malformed JSON).
+- **Sanitized export filenames**: Escaped bucket IDs in `Content-Disposition` headers in Python `aw-server`.
+- **Eliminated panics & `shell=True`**: Removed `.unwrap()` panics on malformed stored JSON in Rust `settings` endpoints and replaced `subprocess.run(..., shell=True)` in `aw-server/__about__.py`.
+
+### Performance & Timeout Fixes
+
+- **Historical query LRU cache in Python `aw-server`**: Immutable past query periods (`endtime < now - 60s`) are cached in memory (up to 256 entries) and automatically invalidated on bucket/event writes, deletes, imports, or backfilled heartbeats—turning repeated multi-day/month queries from 30s+ timeouts into sub-second responses.
+- **SQLite WAL tuning in `aw-core`**: Added `busy_timeout=15000`, `cache_size=-32000` (32 MB), `synchronous=normal`, and `temp_store=memory` pragmas alongside WAL mode in Peewee storage.
+- **Slow-query logging**: Both Python `aw-server` and Rust `aw-server-rust` now log warnings when a query takes 3+ seconds.
+- **Web UI timeout & ErrorBoundary fixes**:
+  - Raised default `requestTimeout` from `30s` to `120s`, added input validation (`5–3600s` with `v-model.number`), and applied timeout changes immediately without requiring a reload.
+  - Fixed `@dismissed="error.dismissed = true"` in `ErrorBoundary.vue` (previously `false`), deduplicated active error banners, and added a reassuring timeout message with **Retry / Reload** and **Adjust Request Timeout** actions.
+
+**Full changelog:** [`v1.1.0...v1.2.0`](../../compare/v1.1.0...v1.2.0)
+
 ## v1.1.0
 
 Security release. Patches 23 Dependabot advisories across all Python components and raises the minimum Python version to 3.10.

@@ -16,13 +16,12 @@ projectpath = srcpath.parent
 bundlepath = projectpath.parent  # the ActivityWatch bundle repo, in some circumstances
 
 # This line set by script when run (metaprogramming)
-__version__ = "v1.1.0"
+__version__ = "v1.2.0"
 
 
 def get_rev():
     p = subprocess.run(
-        "git rev-parse --short HEAD",
-        shell=True,
+        ["git", "rev-parse", "--short", "HEAD"],
         capture_output=True,
         encoding="utf8",
         cwd=workdir,

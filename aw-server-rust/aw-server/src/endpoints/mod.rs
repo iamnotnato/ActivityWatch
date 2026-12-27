@@ -3,10 +3,11 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use gethostname::gethostname;
+use rocket::fairing::{Fairing, Info as FairingInfo, Kind};
 use rocket::fs::FileServer;
-use rocket::http::ContentType;
+use rocket::http::{ContentType, Header};
 use rocket::serde::json::Json;
-use rocket::State;
+use rocket::{Request, Response, State};
 
 use crate::config::AWConfig;
 
@@ -131,6 +132,27 @@ fn get_file(file: PathBuf, state: &State<ServerState>) -> Option<(ContentType, V
     Some((content_type, asset))
 }
 
+struct SecurityHeaders;
+
+#[rocket::async_trait]
+impl Fairing for SecurityHeaders {
+    fn info(&self) -> FairingInfo {
+        FairingInfo {
+            name: "SecurityHeaders",
+            kind: Kind::Response,
+        }
+    }
+
+    async fn on_response<'r>(&self, request: &'r Request<'_>, response: &mut Response<'r>) {
+        response.set_header(Header::new("X-Content-Type-Options", "nosniff"));
+        response.set_header(Header::new("X-Frame-Options", "SAMEORIGIN"));
+        response.set_header(Header::new("Referrer-Policy", "no-referrer"));
+        if request.uri().path().as_str().starts_with("/api/") {
+            response.set_header(Header::new("Cache-Control", "no-store"));
+        }
+    }
+}
+
 pub fn build_rocket(server_state: ServerState, config: AWConfig) -> rocket::Rocket<rocket::Build> {
     info!(
         "Starting aw-server-rust at {}:{}",
@@ -145,6 +167,7 @@ pub fn build_rocket(server_state: ServerState, config: AWConfig) -> rocket::Rock
         .attach(cors.clone())
         .attach(hostcheck)
         .attach(apikey)
+        .attach(SecurityHeaders)
         .manage(cors)
         .manage(server_state)
         .manage(config)

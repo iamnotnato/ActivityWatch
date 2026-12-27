@@ -152,6 +152,10 @@ class PeeweeStorage(AbstractStorage):
         self.db = _db
         self.db.init(filepath, pragmas={
             "journal_mode": "wal",
+            "busy_timeout": 15000,
+            "cache_size": -32000,
+            "synchronous": "normal",
+            "temp_store": "memory",
         })
         logger.info(f"Using database file: {filepath}")
         self.db.connect()

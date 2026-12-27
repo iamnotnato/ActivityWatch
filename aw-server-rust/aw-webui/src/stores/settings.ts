@@ -13,6 +13,18 @@ function jsonEq(a: any, b: any) {
   return isEqual(jsonA, jsonB);
 }
 
+export const DEFAULT_REQUEST_TIMEOUT = 120;
+export const MIN_REQUEST_TIMEOUT = 5;
+export const MAX_REQUEST_TIMEOUT = 3600;
+
+export function normalizeRequestTimeout(value: unknown): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return DEFAULT_REQUEST_TIMEOUT;
+  }
+  return Math.max(MIN_REQUEST_TIMEOUT, Math.min(MAX_REQUEST_TIMEOUT, Math.round(parsed)));
+}
+
 let settingsLoadPromise: Promise<void> | null = null;
 
 // Backoffs for NewReleaseNotification
@@ -110,7 +122,7 @@ export const useSettingsStore = defineStore('settings', {
     devmode: typeof PRODUCTION === 'undefined' ? true : !PRODUCTION,
     showYearly: false,
     useMultidevice: false,
-    requestTimeout: 30,
+    requestTimeout: DEFAULT_REQUEST_TIMEOUT,
 
     _loaded: false,
   }),
@@ -188,11 +200,14 @@ export const useSettingsStore = defineStore('settings', {
           console.error('failed to parse', key, raw, e);
         }
       }
+      if (storage.requestTimeout !== undefined) {
+        storage.requestTimeout = normalizeRequestTimeout(storage.requestTimeout);
+      }
       this.$patch({ ...storage, _loaded: true });
 
       // Since `requestTimeout` is used to initialize the client, we need to set it again
       // https://github.com/ActivityWatch/activitywatch/issues/979
-      client.req.defaults.timeout = this.requestTimeout * 1000;
+      client.req.defaults.timeout = normalizeRequestTimeout(this.requestTimeout) * 1000;
 
       if (save) {
         await this.save();
@@ -257,7 +272,16 @@ export const useSettingsStore = defineStore('settings', {
     async update(new_state: Record<string, any>) {
       console.log('Updating state', new_state);
       await this.ensureLoaded();
-      this.$patch(new_state);
+      const sanitized = { ...new_state };
+      if ('requestTimeout' in sanitized) {
+        sanitized.requestTimeout = normalizeRequestTimeout(sanitized.requestTimeout);
+        try {
+          getClient().req.defaults.timeout = sanitized.requestTimeout * 1000;
+        } catch (_e) {
+          // Client may not be initialized in isolated unit tests
+        }
+      }
+      this.$patch(sanitized);
       await this.save();
     },
   },

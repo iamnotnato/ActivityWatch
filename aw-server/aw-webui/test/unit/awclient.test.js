@@ -23,10 +23,25 @@ describe('awclient auth bootstrap', () => {
     window.history.replaceState({}, '', '/');
   });
 
-  test('reads token from the URL query string', () => {
+  test('reads token from the URL fragment (preferred) and query string', () => {
+    expect(getApiTokenFromLocation({ search: '', hash: '#token=hash-secret' })).toBe('hash-secret');
+    expect(getApiTokenFromLocation({ search: '', hash: '#/settings?token=route-secret&a=1' })).toBe(
+      'route-secret'
+    );
+    expect(getApiTokenFromLocation({ search: '?token=query-secret', hash: '#token=hash-secret' })).toBe(
+      'hash-secret'
+    );
     expect(getApiTokenFromLocation({ search: '?token=secret&foo=bar' })).toBe('secret');
     expect(getApiTokenFromLocation({ search: '?token=   ' })).toBeNull();
     expect(getApiTokenFromLocation({ search: '?foo=bar' })).toBeNull();
+  });
+
+  test('loads token from URL fragment and strips it from the address bar', () => {
+    window.history.replaceState({}, '', '/#/settings?token=hash-secret&foo=bar');
+
+    expect(loadApiTokenFromBrowser()).toBe('hash-secret');
+    expect(getStoredApiToken()).toBe('hash-secret');
+    expect(window.location.hash).toBe('#/settings?foo=bar');
   });
 
   test('loads token from URL, stores it for the tab, and strips it from the address bar', () => {

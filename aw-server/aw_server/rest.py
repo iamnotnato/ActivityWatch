@@ -1,4 +1,6 @@
+import hmac
 import json
+import re
 import traceback
 from functools import wraps
 from threading import Lock
@@ -27,6 +29,17 @@ def sanitize_for_log(value) -> str:
     return str(value).replace("\r\n", "").replace("\r", "").replace("\n", "")
 
 
+def _extract_host_without_port(req_host: str) -> str:
+    """Extract lowercase hostname from HTTP Host header, supporting IPv6 literals like [::1]:5600."""
+    host = req_host.strip().lower()
+    if host.startswith("["):
+        end_bracket = host.find("]")
+        if end_bracket != -1:
+            return host[: end_bracket + 1]
+        return host
+    return host.split(":")[0]
+
+
 def host_header_check(f):
     """
     Protects against DNS rebinding attacks (see https://github.com/ActivityWatch/activitywatch/security/advisories/GHSA-v9fg-6g9j-h4x4)
@@ -36,7 +49,7 @@ def host_header_check(f):
 
     @wraps(f)
     def decorator(*args, **kwargs):
-        server_host = current_app.config["HOST"]
+        server_host = current_app.config["HOST"].lower()
         req_host = request.headers.get("host", None)
         if server_host == "0.0.0.0":
             logger.warning(
@@ -45,15 +58,49 @@ def host_header_check(f):
         elif req_host is None:
             return {"message": "host header is missing"}, 400
         else:
-            if req_host.split(":")[0] not in ["localhost", "127.0.0.1", server_host]:
+            parsed_host = _extract_host_without_port(req_host)
+            allowed_hosts = {"localhost", "127.0.0.1", "[::1]", "::1", server_host}
+            if parsed_host not in allowed_hosts:
                 return {"message": f"host header is invalid (was {req_host})"}, 400
         return f(*args, **kwargs)
 
     return decorator
 
 
+PUBLIC_API_PATHS = {"/api/0/info"}
+
+
+def api_key_check(f):
+    """Enforce Bearer token auth when API_KEY is configured."""
+
+    @wraps(f)
+    def decorator(*args, **kwargs):
+        api_key = current_app.config.get("API_KEY", "")
+        if not api_key:
+            return f(*args, **kwargs)
+
+        if request.method == "OPTIONS":
+            return f(*args, **kwargs)
+
+        normalized_path = "/" + request.path.lstrip("/")
+        if normalized_path in PUBLIC_API_PATHS:
+            return f(*args, **kwargs)
+
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[len("Bearer ") :]
+            if hmac.compare_digest(token.encode("utf-8"), api_key.encode("utf-8")):
+                return f(*args, **kwargs)
+
+        return {
+            "message": "Missing or invalid API key. Set 'Authorization: Bearer <key>' header."
+        }, 401
+
+    return decorator
+
+
 blueprint = Blueprint("api", __name__, url_prefix="/api")
-api = Api(blueprint, doc="/", decorators=[host_header_check])
+api = Api(blueprint, doc="/", decorators=[host_header_check, api_key_check])
 
 
 # Loads event and bucket schema from JSONSchema in aw_core
@@ -363,10 +410,9 @@ class BucketExportResource(Resource):
         bucket_export = current_app.api.export_bucket(bucket_id)
         payload = {"buckets": {bucket_export["id"]: bucket_export}}
         response = make_response(json.dumps(payload))
-        filename = "aw-bucket-export_{}.json".format(bucket_export["id"])
-        response.headers["Content-Disposition"] = "attachment; filename={}".format(
-            filename
-        )
+        safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", str(bucket_export["id"]))
+        filename = f"aw-bucket-export_{safe_id}.json"
+        response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
         return response
 
 
@@ -375,17 +421,32 @@ class ImportAllResource(Resource):
     @api.expect(buckets_export)
     @copy_doc(ServerAPI.import_all)
     def post(self):
-        # If import comes from a form in th web-ui
-        if len(request.files) > 0:
-            # web-ui form only allows one file, but technically it's possible to
-            # upload multiple files at the same time
-            for filename, f in request.files.items():
-                buckets = json.loads(f.stream.read())["buckets"]
-                current_app.api.import_all(buckets)
-        # Normal import from body
-        else:
-            buckets = request.get_json()["buckets"]
-            current_app.api.import_all(buckets)
+        try:
+            # If import comes from a form in the web-ui
+            if len(request.files) > 0:
+                # web-ui form only allows one file, but technically it's possible to
+                # upload multiple files at the same time
+                for filename, f in request.files.items():
+                    parsed = json.loads(f.stream.read())
+                    if not isinstance(parsed, dict) or not isinstance(
+                        parsed.get("buckets"), dict
+                    ):
+                        raise BadRequest(
+                            "InvalidImport", "Import payload must contain a 'buckets' object"
+                        )
+                    current_app.api.import_all(parsed["buckets"])
+            # Normal import from body
+            else:
+                parsed = request.get_json(silent=True)
+                if not isinstance(parsed, dict) or not isinstance(
+                    parsed.get("buckets"), dict
+                ):
+                    raise BadRequest(
+                        "InvalidImport", "Import payload must contain a 'buckets' object"
+                    )
+                current_app.api.import_all(parsed["buckets"])
+        except (ValueError, TypeError) as e:
+            raise BadRequest("InvalidImport", f"Invalid JSON in import payload: {e}")
         return None, 200
 
 

@@ -29,9 +29,30 @@ export function getStoredApiToken(): string | null {
   return normalizeToken(getSessionStorage()?.getItem(API_TOKEN_STORAGE_KEY) ?? null);
 }
 
-export function getApiTokenFromLocation(currentLocation: Pick<Location, 'search'>): string | null {
+function extractTokenFromHash(hash: string | undefined): string | null {
+  if (!hash || typeof URLSearchParams === 'undefined') {
+    return null;
+  }
+  const raw = hash.startsWith('#') ? hash.slice(1) : hash;
+  // Support both `#token=secret` and `#/route?token=secret`
+  const queryIdx = raw.indexOf('?');
+  const paramStr = queryIdx >= 0 ? raw.slice(queryIdx + 1) : raw;
+  return normalizeToken(new URLSearchParams(paramStr).get(API_TOKEN_QUERY_PARAM));
+}
+
+export function getApiTokenFromLocation(
+  currentLocation: Pick<Location, 'search'> & { hash?: string }
+): string | null {
   if (typeof URLSearchParams === 'undefined') {
     return null;
+  }
+
+  // Prefer URL fragment (#token=...) because fragments are never sent to servers
+  // or leaked via Referer headers; fall back to query string (?token=...) for
+  // backwards compatibility with existing launchers.
+  const hashToken = extractTokenFromHash(currentLocation.hash);
+  if (hashToken) {
+    return hashToken;
   }
 
   return normalizeToken(new URLSearchParams(currentLocation.search).get(API_TOKEN_QUERY_PARAM));
@@ -47,11 +68,40 @@ export function stripApiTokenFromCurrentUrl(): void {
   }
 
   const url = new URL(window.location.href);
-  if (!url.searchParams.has(API_TOKEN_QUERY_PARAM)) {
+  let changed = false;
+
+  if (url.searchParams.has(API_TOKEN_QUERY_PARAM)) {
+    url.searchParams.delete(API_TOKEN_QUERY_PARAM);
+    changed = true;
+  }
+
+  if (url.hash) {
+    const raw = url.hash.slice(1);
+    const queryIdx = raw.indexOf('?');
+    if (queryIdx >= 0) {
+      const routePart = raw.slice(0, queryIdx);
+      const hashParams = new URLSearchParams(raw.slice(queryIdx + 1));
+      if (hashParams.has(API_TOKEN_QUERY_PARAM)) {
+        hashParams.delete(API_TOKEN_QUERY_PARAM);
+        const remaining = hashParams.toString();
+        url.hash = remaining ? `#${routePart}?${remaining}` : routePart ? `#${routePart}` : '';
+        changed = true;
+      }
+    } else {
+      const hashParams = new URLSearchParams(raw);
+      if (hashParams.has(API_TOKEN_QUERY_PARAM)) {
+        hashParams.delete(API_TOKEN_QUERY_PARAM);
+        const remaining = hashParams.toString();
+        url.hash = remaining ? `#${remaining}` : '';
+        changed = true;
+      }
+    }
+  }
+
+  if (!changed) {
     return;
   }
 
-  url.searchParams.delete(API_TOKEN_QUERY_PARAM);
   const nextUrl = `${url.pathname}${url.search}${url.hash}`;
   window.history.replaceState(window.history.state, '', nextUrl || '/');
 }
@@ -116,7 +166,8 @@ export function createClient(force?: boolean): AWClient {
 
 export function configureClient(): void {
   const settings = useSettingsStore();
-  _client.req.defaults.timeout = 1000 * settings.requestTimeout;
+  const timeoutSec = Math.max(5, Number(settings.requestTimeout) || 120);
+  _client.req.defaults.timeout = 1000 * timeoutSec;
 }
 
 export function getClient(): AWClient {

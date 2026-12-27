@@ -29,7 +29,7 @@ pub fn cors(config: &AWConfig) -> rocket_cors::Cors {
         .into_iter()
         .map(From::from)
         .collect();
-    let allowed_headers = AllowedHeaders::all(); // TODO: is this unsafe?
+    let allowed_headers = AllowedHeaders::some(&["Authorization", "Accept", "Content-Type"]);
 
     // You can also deserialize this
     rocket_cors::CorsOptions {

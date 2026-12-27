@@ -1,9 +1,13 @@
+import copy
 import functools
 import json
 import logging
-from datetime import datetime
+import time
+from collections import OrderedDict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from socket import gethostname
+from threading import RLock
 from typing import (
     Any,
     Dict,
@@ -50,11 +54,28 @@ def check_bucket_exists(f):
 
 
 class ServerAPI:
+    QUERY_CACHE_MAX_SIZE = 256
+    HISTORICAL_CUTOFF_SECONDS = 60
+    SLOW_QUERY_THRESHOLD_SECONDS = 3.0
+
     def __init__(self, db, testing) -> None:
         self.db = db
         self.settings = Settings(testing)
         self.testing = testing
         self.last_event = {}  # type: dict
+        self._query_cache: OrderedDict = OrderedDict()
+        self._query_cache_lock = RLock()
+
+    def _invalidate_query_cache(self) -> None:
+        with self._query_cache_lock:
+            self._query_cache.clear()
+
+    @classmethod
+    def _is_historical_timestamp(cls, dt: datetime) -> bool:
+        now = datetime.now(timezone.utc)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt < (now - timedelta(seconds=cls.HISTORICAL_CUTOFF_SECONDS))
 
     def get_info(self) -> Dict[str, Any]:
         """Get server info"""
@@ -170,6 +191,7 @@ class ServerAPI:
             created=created,
             data=data,
         )
+        self._invalidate_query_cache()
         return True
 
     @check_bucket_exists
@@ -189,12 +211,14 @@ class ServerAPI:
             hostname=hostname,
             data=data,
         )
+        self._invalidate_query_cache()
         return None
 
     @check_bucket_exists
     def delete_bucket(self, bucket_id: str) -> None:
         """Delete a bucket"""
         self.db.delete_bucket(bucket_id)
+        self._invalidate_query_cache()
         logger.debug(f"Deleted bucket '{bucket_id}'")
         return None
 
@@ -233,6 +257,7 @@ class ServerAPI:
         """Create events for a bucket. Can handle both single events and multiple ones.
 
         Returns the inserted event when a single event was inserted, otherwise None."""
+        self._invalidate_query_cache()
         return self.db[bucket_id].insert(events)
 
     @check_bucket_exists
@@ -249,6 +274,7 @@ class ServerAPI:
     @check_bucket_exists
     def delete_event(self, bucket_id: str, event_id) -> bool:
         """Delete a single event from a bucket"""
+        self._invalidate_query_cache()
         return self.db[bucket_id].delete(event_id)
 
     @check_bucket_exists
@@ -333,12 +359,18 @@ class ServerAPI:
                 )
             )
 
+        # Only invalidate historical query cache if the heartbeat touches a historical window
+        if self._is_historical_timestamp(heartbeat.timestamp + heartbeat.duration):
+            self._invalidate_query_cache()
+
         self.db[bucket_id].insert(heartbeat)
         self.last_event[bucket_id] = heartbeat
         return heartbeat
 
     def query2(self, name, query, timeperiods, cache):
+        query_str = "".join(query) if isinstance(query, list) else str(query)
         result = []
+        t0 = time.monotonic()
         for timeperiod in timeperiods:
             period = timeperiod.split("/")[
                 :2
@@ -353,8 +385,30 @@ class ServerAPI:
                 endtime = iso8601.parse_date(period[1])
             except iso8601.ParseError as e:
                 raise QueryException(f"Invalid timeperiod '{timeperiod}': {e}")
-            query = "".join(query)
-            result.append(query2.query(name, query, starttime, endtime, self.db))
+
+            cacheable = self._is_historical_timestamp(endtime)
+            cache_key = (name, query_str, starttime.isoformat(), endtime.isoformat())
+            if cacheable:
+                with self._query_cache_lock:
+                    if cache_key in self._query_cache:
+                        self._query_cache.move_to_end(cache_key)
+                        result.append(copy.deepcopy(self._query_cache[cache_key]))
+                        continue
+
+            period_res = query2.query(name, query_str, starttime, endtime, self.db)
+            if cacheable:
+                with self._query_cache_lock:
+                    self._query_cache[cache_key] = copy.deepcopy(period_res)
+                    self._query_cache.move_to_end(cache_key)
+                    while len(self._query_cache) > self.QUERY_CACHE_MAX_SIZE:
+                        self._query_cache.popitem(last=False)
+            result.append(period_res)
+
+        elapsed = time.monotonic() - t0
+        if elapsed >= self.SLOW_QUERY_THRESHOLD_SECONDS:
+            logger.warning(
+                f"Slow query '{name or 'unnamed'}' took {elapsed:.2f}s across {len(timeperiods)} period(s)"
+            )
         return result
 
     # TODO: Right now the log format on disk has to be JSON, this is hard to read by humans...

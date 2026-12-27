@@ -1,4 +1,5 @@
 import logging
+import os
 import sys
 
 from aw_core.log import setup_logging
@@ -9,6 +10,8 @@ from .config import config
 from .server import _start
 
 logger = logging.getLogger(__name__)
+
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
 
 
 def main():
@@ -38,6 +41,21 @@ def main():
     if settings.custom_static:
         logger.info(f"Using custom_static: {settings.custom_static}")
 
+    if (
+        settings.host.lower() not in LOOPBACK_HOSTS
+        and not settings.api_key
+        and not settings.allow_unauthenticated
+    ):
+        logger.error(
+            f"Refusing to bind to non-loopback address '{settings.host}' without an API key. "
+            "Set 'api_key' in aw-server.toml, pass --api-key / AW_API_KEY, "
+            "or pass --allow-unauthenticated to override (not recommended)."
+        )
+        sys.exit(1)
+
+    if settings.api_key:
+        logger.info("API key authentication is enabled")
+
     logger.info("Starting up...")
     _start(
         host=settings.host,
@@ -46,6 +64,7 @@ def main():
         storage_method=storage_method,
         cors_origins=settings.cors_origins,
         custom_static=settings.custom_static,
+        api_key=settings.api_key,
     )
 
 
@@ -89,6 +108,16 @@ def parse_settings():
         dest="custom_static",
         help="The custom static directories. Format: watcher_name=path,watcher_name2=path2,...",
     )
+    parser.add_argument(
+        "--api-key",
+        dest="api_key",
+        help="Require Bearer token authentication for API requests (also supports AW_API_KEY env var)",
+    )
+    parser.add_argument(
+        "--allow-unauthenticated",
+        action="store_true",
+        help="Allow binding to a non-loopback host without an API key (insecure)",
+    )
     args = parser.parse_args()
     if args.version:
         print(__version__)
@@ -102,6 +131,10 @@ def parse_settings():
     settings.storage = config[configsection]["storage"]
     settings.cors_origins = config[configsection]["cors_origins"]
     settings.custom_static = dict(config[configsection]["custom_static"])
+    settings.api_key = config[configsection].get("api_key", "") or os.environ.get(
+        "AW_API_KEY", ""
+    )
+    settings.allow_unauthenticated = False
 
     """ If a argument is not none, override the config value """
     for key, value in vars(args).items():

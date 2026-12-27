@@ -37,6 +37,7 @@ class AWFlask(Flask):
         custom_static=dict(),
         static_folder=static_folder,
         static_url_path="",
+        api_key: str = "",
     ):
         name = "aw-server"
         self.json_provider_class = CustomJSONProvider
@@ -51,8 +52,23 @@ class AWFlask(Flask):
             static_url_path=static_url_path,
         )
         self.config["HOST"] = host  # needed for host-header check
+        self.config["API_KEY"] = (api_key or "").strip()
+        # Cap request body size to 256 MB to prevent unbounded memory DoS on /api/0/import
+        self.config["MAX_CONTENT_LENGTH"] = 256 * 1024 * 1024
         with self.app_context():
             _config_cors(cors_origins, testing)
+
+        @self.after_request
+        def _set_security_headers(response):
+            response.headers.setdefault("X-Content-Type-Options", "nosniff")
+            response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+            response.headers.setdefault("Referrer-Policy", "no-referrer")
+            if response.headers.get("Cache-Control") is None:
+                from flask import request as flask_request
+
+                if flask_request.path.startswith("/api/"):
+                    response.headers["Cache-Control"] = "no-store"
+            return response
 
         # Initialize datastore and API
         if storage_method is None:
@@ -113,7 +129,16 @@ def _config_cors(cors_origins: List[str], testing: bool):
     cors_origins.append("moz-extension://*")
 
     # See: https://flask-cors.readthedocs.org/en/latest/
-    CORS(current_app, resources={r"/api/*": {"origins": cors_origins}})
+    CORS(
+        current_app,
+        resources={
+            r"/api/*": {
+                "origins": cors_origins,
+                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                "allow_headers": ["Content-Type", "Authorization"],
+            }
+        },
+    )
 
 
 # Only to be called from aw_server.main function!
@@ -124,6 +149,7 @@ def _start(
     testing: bool = False,
     cors_origins: List[str] = [],
     custom_static: Dict[str, str] = dict(),
+    api_key: str = "",
 ):
     app = AWFlask(
         host,
@@ -131,6 +157,7 @@ def _start(
         storage_method=storage_method,
         cors_origins=cors_origins,
         custom_static=custom_static,
+        api_key=api_key,
     )
     try:
         app.run(

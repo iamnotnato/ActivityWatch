@@ -14,9 +14,9 @@ div
     div
       b-form-checkbox.float-right.ml-2(v-model="useMultidevice" switch)
 
-  b-form-group(label="Request timeout" label-cols-md=3 description="The maximum amount of time a server request can take before timing out. Setting this to a high value can be useful for large queries. Note that you need to reload the web UI for it to apply.")
+  b-form-group(label="Request timeout (seconds)" label-cols-md=3 description="The maximum amount of time a server request can take before timing out (5–3600 seconds). Setting this higher can be useful for large queries. Changes apply immediately.")
     div
-      b-input.float-right.ml-2(v-model="requestTimeout" type="number")
+      b-input.float-right.ml-2(v-model.number="requestTimeout" type="number" min="5" max="3600" step="1")
 
   div
     | Web UI commit hash: {{ COMMIT_HASH }}
